@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sawasdee Bot - Thai Calendar & AI Assistant</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Lucide icons for a modern look -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --color-red: #E7030C;
+            /* Thai Flag Red */
+            --color-white: #fff;
+            /* Thai Flag White */
+            --color-blue: #22295F;
+            /* Thai Flag Blue */
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0d1117;
+            /* Dark background */
+        }
+
+        .ai-chat-bubble {
+            background-color: var(--color-blue);
+            color: var(--color-white);
+            border-bottom-left-radius: 0;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
+        }
+
+        .user-chat-bubble {
+            background-color: #374151;
+            /* Darker Gray */
+            color: var(--color-white);
+            border-bottom-right-radius: 0;
+        }
+
+        .day-active {
+            box-shadow: 0 0 0 3px #10b981;
+            /* Green ring for today */
+            border: 2px solid #10b981;
+        }
+
+        .holiday-marker {
+            background-color: var(--color-red);
+            color: white;
+        }
+
+        .scrollable-chat {
+            max-height: 70vh;
+            /* Adjust height for chat scroll */
+            overflow-y: auto;
+        }
+    </style>
+</head>
+
+<body class="p-4 md:p-8">
+
+    <div id="app" class="max-w-7xl mx-auto shadow-2xl rounded-xl overflow-hidden bg-[#161b22] text-white">
+
+        <!-- Header -->
+        <header class="p-4 border-b border-gray-700 flex items-center justify-between bg-[#1f2429]">
+            <div class="flex items-center space-x-3">
+                <span class="text-3xl" style="color:var(--color-red);">🤖</span>
+                <h1 class="text-xl font-bold">Sawasdee Bot</h1>
+            </div>
+            <div class="text-sm font-medium opacity-75">
+                Thai Calendar Assistant
+            </div>
+        </header>
+
+        <!-- Main Content Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-0">
+
+            <!-- Calendar View (Left Column - 1/3 width on desktop) -->
+            <div id="calendar-pane"
+                class="lg:col-span-1 p-6 border-b lg:border-r border-gray-700 lg:border-b-0 bg-[#21262d]">
+                <h2 class="text-lg font-semibold mb-4 flex items-center">
+                    <i data-lucide="calendar" class="w-5 h-5 mr-2 text-red-400"></i> Thai Calendar View
+                </h2>
+
+                <div id="calendar-header" class="flex justify-between items-center mb-4">
+                    <button id="prev-month" class="p-2 rounded-full hover:bg-gray-700">
+                        <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                    </button>
+                    <span id="month-year" class="text-xl font-bold text-teal-400">November 2025</span>
+                    <button id="next-month" class="p-2 rounded-full hover:bg-gray-700">
+                        <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <div id="calendar-grid">
+                    <!-- Day names -->
+                    <div class="grid grid-cols-7 text-center text-sm font-medium mb-2 opacity-80">
+                        <div class="text-red-500">Sun</div>
+                        <div>Mon</div>
+                        <div>Tue</div>
+                        <div>Wed</div>
+                        <div>Thu</div>
+                        <div>Fri</div>
+                        <div class="text-purple-500">Sat</div>
+                    </div>
+                    <!-- Days will be generated here -->
+                    <div id="days-container" class="grid grid-cols-7 gap-1">
+                        <!-- Placeholder for days -->
+                    </div>
+                </div>
+
+                <div class="mt-6 p-4 rounded-lg border border-gray-600 bg-[#161b22]">
+                    <h3 class="font-semibold text-sm mb-2 flex items-center text-yellow-400">
+                        <i data-lucide="info" class="w-4 h-4 mr-1"></i> Key Holidays
+                    </h3>
+                    <ul id="holiday-list" class="space-y-1 text-sm text-gray-400">
+                        <!-- Holiday list populated by JS -->
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Chatbot Interface (Right Column - 2/3 width on desktop) -->
+            <div id="chatbot-pane" class="lg:col-span-2 flex flex-col p-4">
+
+                <!-- Chat Display Area -->
+                <div id="chat-messages" class="flex-grow scrollable-chat space-y-4 p-2">
+                    <!-- Initial AI message -->
+                    <div class="flex justify-start">
+                        <div class="ai-chat-bubble p-3 rounded-xl max-w-xs md:max-w-md">
+                            <p>Sawasdee Krap! I'm your Thai Calendar Assistant. Ask me about the current date, Thai
+                                holidays, or anything else about the calendar!</p>
+                            <div class="mt-2 text-xs opacity-80">Try: "What day is today?" or "What's the next holiday?"
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Input Area -->
+                <div class="mt-4 pt-4 border-t border-gray-700">
+                    <form id="chat-form" class="flex space-x-3">
+                        <input type="text" id="user-input" placeholder="Type your question..."
+                            class="flex-grow p-3 rounded-xl border border-gray-600 bg-[#21262d] focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition duration-150"
+                            autocomplete="off">
+                        <button type="submit"
+                            class="bg-teal-600 hover:bg-teal-700 text-white font-semibold py-3 px-6 rounded-xl transition duration-200 flex items-center space-x-2 shadow-lg shadow-teal-900/50">
+                            <i data-lucide="send" class="w-5 h-5"></i>
+                            <span class="hidden sm:inline">Send</span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+
+    <script>
+        // Use a fixed simulated date for consistency in the portfolio piece
+        // Simulated date is November 11, 2025 (Tuesday)
+        const SIMULATED_DATE = new Date('2025-11-11T00:00:00+07:00');
+
+        const dayNamesThai = [
+            { en: 'Sunday', thai: 'วันอาทิตย์ (Wan Aa-thít)', color: '#EF4444', meaning: 'The Sun / Red' }, // Red
+            { en: 'Monday', thai: 'วันจันทร์ (Wan Jan)', color: '#FCD34D', meaning: 'The Moon / Yellow' }, // Yellow
+            { en: 'Tuesday', thai: 'วันอังคาร (Wan Ang-kaan)', color: '#F472B6', meaning: 'Mars / Pink' }, // Pink
+            { en: 'Wednesday', thai: 'วันพุธ (Wan Phut)', color: '#10B981', meaning: 'Mercury / Green' }, // Green
+            { en: 'Thursday', thai: 'วันพฤหัส (Wan Pha-rue-hat)', color: '#F97316', meaning: 'Jupiter / Orange' }, // Orange
+            { en: 'Friday', thai: 'วันศุกร์ (Wan Sùk)', color: '#3B82F6', meaning: 'Venus / Blue' }, // Blue
+            { en: 'Saturday', thai: 'วันเสาร์ (Wan Săo)', color: '#8B5CF6', meaning: 'Saturn / Purple' } // Purple
+        ];
+
+        // Key Thai Holidays for the simulated year 2025 (Simplified List)
+        const thaiHolidays = [
+            { date: '2025-01-01', name: 'New Year\'s Day' },
+            { date: '2025-02-12', name: 'Makha Bucha Day' },
+            { date: '2025-04-14', name: 'Songkran Festival' },
+            { date: '2025-05-01', name: 'National Labour Day' },
+            { date: '2025-06-03', name: 'H.M. Queen Suthida\'s Birthday' },
+            { date: '2025-07-28', name: 'H.M. King Maha Vajiralongkorn\'s Birthday' },
+            { date: '2025-08-12', name: 'Mother\'s Day / H.M. Queen Mother\'s Birthday' },
+            { date: '2025-10-23', name: 'Chulalongkorn Day' },
+            { date: '2025-12-05', name: 'Father\'s Day / H.M. King Bhumibol Adulyadej\'s Birthday' },
+            { date: '2025-12-10', name: 'Constitution Day' },
+            { date: '2025-12-31', name: 'New Year\'s Eve' },
+        ].map(h => ({
+            ...h,
+            // Convert to simple YYYY-MM-DD for easy checking
+            checkDate: h.date
+        }));
+
+        // --- DOM Elements ---
+        const chatMessages = document.getElementById('chat-messages');
+        const chatForm = document.getElementById('chat-form');
+        const userInput = document.getElementById('user-input');
+        const daysContainer = document.getElementById('days-container');
+        const monthYearDisplay = document.getElementById('month-year');
+        const holidayListEl = document.getElementById('holiday-list');
+
+        let currentViewDate = new Date(SIMULATED_DATE.getFullYear(), SIMULATED_DATE.getMonth(), 1);
+
+        // --- Utility Functions ---
+
+        // Helper to format date string to YYYY-MM-DD
+        const formatDate = (date) => date.toISOString().split('T')[0];
+
+        // Returns the day information object for a given date
+        const getThaiDayInfo = (date) => {
+            const dayOfWeek = date.getDay(); // 0 for Sunday, 6 for Saturday
+            return dayNamesThai[dayOfWeek];
+        };
+
+        // Check if a date is a holiday
+        const getHoliday = (date) => {
+            const dateStr = formatDate(date);
+            return thaiHolidays.find(h => h.checkDate === dateStr);
+        };
+
+        // --- Calendar Rendering ---
+
+        function renderHolidaysList() {
+            holidayListEl.innerHTML = '';
+            // Only show upcoming holidays from the simulated current date
+            const currentDateStr = formatDate(SIMULATED_DATE);
+
+            const upcomingHolidays = thaiHolidays
+                .filter(h => h.checkDate >= currentDateStr)
+                .sort((a, b) => new Date(a.checkDate) - new Date(b.checkDate))
+                .slice(0, 5); // Show next 5
+
+            if (upcomingHolidays.length === 0) {
+                holidayListEl.innerHTML = `<li class="italic text-gray-500">No major public holidays remaining this year.</li>`;
+                return;
+            }
+
+            upcomingHolidays.forEach(holiday => {
+                const date = new Date(holiday.checkDate + 'T07:00:00'); // Ensure TZ correctness for display
+                const day = date.getDate();
+                const month = date.toLocaleString('en-US', { month: 'short' });
+                const listItem = document.createElement('li');
+                listItem.className = 'flex items-center justify-between text-gray-300';
+                listItem.innerHTML = `
+                    <span class="text-sm font-light">${month} ${day}</span>
+                    <span class="text-xs font-semibold text-red-400">${holiday.name}</span>
+                `;
+                holidayListEl.appendChild(listItem);
+            });
+        }
+
+        function renderCalendar() {
+            daysContainer.innerHTML = '';
+
+            const year = currentViewDate.getFullYear();
+            const month = currentViewDate.getMonth();
+
+            monthYearDisplay.textContent = currentViewDate.toLocaleString('en-US', { month: 'long', year: 'numeric' });
+
+            // 1. Determine the day of the week for the first day of the month (0=Sun, 6=Sat)
+            const firstDayOfMonth = new Date(year, month, 1).getDay();
+
+            // 2. Determine the number of days in the month
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+            // 3. Create placeholders for the days before the 1st
+            for (let i = 0; i < firstDayOfMonth; i++) {
+                const emptyCell = document.createElement('div');
+                emptyCell.className = 'p-2 text-center';
+                daysContainer.appendChild(emptyCell);
+            }
+
+            // 4. Populate the days
+            for (let day = 1; day <= daysInMonth; day++) {
+                const date = new Date(year, month, day);
+                const dayOfWeek = date.getDay(); // 0=Sun, 6=Sat
+
+                const isToday = day === SIMULATED_DATE.getDate() && month === SIMULATED_DATE.getMonth() && year === SIMULATED_DATE.getFullYear();
+                const holiday = getHoliday(date);
+
+                const dayElement = document.createElement('div');
+                dayElement.className = `p-2 text-center rounded-lg cursor-pointer transition duration-150 relative text-gray-300 hover:bg-gray-700`;
+
+                // Active day styling (Today is Nov 11, 2025 - a Tuesday)
+                if (isToday) {
+                    dayElement.classList.add('day-active', 'bg-teal-900/40', 'text-white', 'font-bold');
+                }
+
+                // Weekend styling
+                if (dayOfWeek === 0 || dayOfWeek === 6) { // Sunday or Saturday
+                    dayElement.classList.add('bg-[#1f2429]');
+                }
+
+                // Set content and add holiday indicator
+                dayElement.innerHTML = `<span class="text-lg">${day}</span>`;
+
+                if (holiday) {
+                    dayElement.classList.add('font-extrabold', 'bg-red-900/40', 'text-red-300', 'hover:bg-red-800/60');
+                    dayElement.title = holiday.name;
+                    dayElement.innerHTML += `<div class="holiday-marker absolute top-1 right-1 w-2 h-2 rounded-full"></div>`;
+                }
+
+                daysContainer.appendChild(dayElement);
+            }
+        }
+
+        // Handle month navigation
+        document.getElementById('prev-month').addEventListener('click', () => {
+            currentViewDate.setMonth(currentViewDate.getMonth() - 1);
+            renderCalendar();
+        });
+
+        document.getElementById('next-month').addEventListener('click', () => {
+            currentViewDate.setMonth(currentViewDate.getMonth() + 1);
+            renderCalendar();
+        });
+
+
+        // --- Chatbot Logic ---
+
+        function appendMessage(sender, text, isError = false) {
+            const messageWrapper = document.createElement('div');
+            messageWrapper.className = `flex ${sender === 'user' ? 'justify-end' : 'justify-start'}`;
+
+            const messageBubble = document.createElement('div');
+            messageBubble.className = `p-3 rounded-xl max-w-xs md:max-w-lg shadow-md`;
+
+            if (sender === 'ai') {
+                messageBubble.classList.add('ai-chat-bubble');
+            } else {
+                messageBubble.classList.add('user-chat-bubble');
+            }
+
+            if (isError) {
+                messageBubble.classList.add('bg-red-900/60', 'text-red-300');
+            }
+
+            messageBubble.innerHTML = `<p>${text}</p>`;
+            messageWrapper.appendChild(messageBubble);
+            chatMessages.appendChild(messageWrapper);
+
+            // Scroll to the bottom
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function getNextHoliday() {
+            const currentDateStr = formatDate(SIMULATED_DATE);
+
+            const upcomingHolidays = thaiHolidays
+                .filter(h => h.checkDate > currentDateStr)
+                .sort((a, b) => new Date(a.checkDate) - new Date(b.checkDate));
+
+            if (upcomingHolidays.length > 0) {
+                const nextHoliday = upcomingHolidays[0];
+                const nextDate = new Date(nextHoliday.checkDate + 'T07:00:00');
+                const diffTime = Math.abs(nextDate.getTime() - SIMULATED_DATE.getTime());
+                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+                return `The next major public holiday is **${nextHoliday.name}** on ${nextDate.toDateString()} (in ${diffDays} days).`;
+            } else {
+                return "I've checked the 2025 calendar, and there are no further major public holidays this year.";
+            }
+        }
+
+        function processQuery(query) {
+            const lowerQuery = query.toLowerCase().trim();
+            let response = "";
+            const today = SIMULATED_DATE;
+            const todayDateStr = formatDate(today);
+            const todayHoliday = getHoliday(today);
+            const dayInfo = getThaiDayInfo(today);
+
+            if (lowerQuery.includes("today") || lowerQuery.includes("date")) {
+                const dateString = today.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+
+                response = `Today is **${dateString}**. In Thailand, this is **${dayInfo.thai}**. The color associated with this day is <span style="color:${dayInfo.color}; font-weight:bold;">${dayInfo.meaning.split(' / ')[1]}</span>!`;
+
+            } else if (lowerQuery.includes("holiday")) {
+                if (todayHoliday) {
+                    response = `Yes! Today, ${today.toLocaleDateString()}, is a public holiday in Thailand: **${todayHoliday.name}**! Enjoy the time off.`;
+                } else {
+                    response = `No, ${dayInfo.thai} (${today.toLocaleDateString()}) is not an official public holiday.`;
+                }
+            } else if (lowerQuery.includes("next holiday")) {
+                response = getNextHoliday();
+            } else if (lowerQuery.includes("sawasdee") || lowerQuery.includes("hello") || lowerQuery.includes("hi")) {
+                response = "Sawasdee Krap! How can I assist you with the Thai calendar today?";
+            } else {
+                response = "I'm sorry, I can only provide information about dates and Thai holidays for today. Try asking me about 'today'!";
+            }
+
+            appendMessage('ai', response);
+        }
+
+        // --- Event Listeners ---
+
+        chatForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const query = userInput.value.trim();
+
+            if (query) {
+                appendMessage('user', query);
+                userInput.value = '';
+
+                // Simulate AI response delay
+                setTimeout(() => {
+                    processQuery(query);
+                }, 800);
+            }
+        });
+
+        // --- Initialization ---
+        window.onload = () => {
+            // Initialize lucide icons
+            lucide.createIcons();
+
+            // Set the calendar view to the current simulated month (November 2025)
+            renderCalendar();
+            renderHolidaysList();
+        };
+
+    </script>
+</body>
+
+</html>
